@@ -215,10 +215,14 @@ select{font:600 .9rem var(--mono);background:var(--panel);color:var(--ink);borde
 .mapframe img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
 .mapframe .fmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;margin:0;background:var(--field)}
 #live{background:#05080b}
-#live img{object-fit:fill;cursor:inherit}
+#satMap{position:absolute;inset:0;background:#05080b;z-index:0}
+#satMap img{cursor:inherit}
+#satMap .secov-l{filter:drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 1px rgba(0,0,0,.6));opacity:1}
+#satMap .leaflet-control-zoom a{background:rgba(5,8,11,.75);color:#fff;border-color:rgba(255,255,255,.25)}
+.satfs{position:absolute;right:8px;bottom:8px;z-index:500;width:34px;height:34px;padding:0;border-radius:4px;background:rgba(5,8,11,.75);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:1.1rem;line-height:1}
+.satfs:hover,.satfs:focus-visible{background:rgba(5,8,11,.95)}
 .secov{position:absolute;max-width:none;transform-origin:50% 50%;pointer-events:none;filter:drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 1px rgba(0,0,0,.6))}
-#live{cursor:zoom-in}
-#live.zoom{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100vw,150vh);height:auto;aspect-ratio:3/2;cursor:zoom-out;background:#05080b;box-shadow:0 0 0 100vmax rgba(0,0,0,.92)}
+#live.zoom{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100vw,150vh);height:auto;aspect-ratio:3/2;background:#05080b;box-shadow:0 0 0 100vmax rgba(0,0,0,.92)}
 #live .msg{position:absolute;inset:0;display:grid;place-items:center;color:#c9d3dd;font-size:.88rem;text-align:center;padding:20px}
 .mk{position:absolute;transform:translate(-50%,-130%);font:700 .7rem var(--mono);color:#fff;background:rgba(208,49,45,.9);padding:1px 5px;border-radius:3px;white-space:nowrap}
 .mk::after{content:"";position:absolute;left:50%;top:calc(100% + 4px);width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px #fff}
@@ -372,13 +376,11 @@ html{scroll-behavior:smooth}
     <div class="box" style="display:grid;gap:10px">
       <div class="sec-h"><span class="label">Satélite · Meteosat</span><span class="age" id="satAge"></span></div>
       <div class="live mapframe" id="live">
-        <img id="satLive" alt="Imagen satélite de la península ibérica">
-        <img id="satCoast" alt="" aria-hidden="true">
-        <img id="secOv" class="secov" alt="" aria-hidden="true" hidden>
-        <div id="marks"></div>
+        <div id="satMap" role="region" aria-label="Imagen satélite ampliable: rueda o doble clic en el ordenador, pellizcar en el móvil"></div>
+        <button type="button" class="satfs" id="satFs" aria-label="Pantalla completa" title="Pantalla completa">⤢</button>
         <div class="msg" id="satMsg" hidden></div>
       </div>
-      <div class="row"><button type="button" id="satLayer">Cambiar a infrarrojo + radar</button><button type="button" id="satView" aria-pressed="false">Zoom sectores</button><button type="button" id="secBtn" aria-pressed="true" hidden>Sectores ✓</button><span class="note">EUMETSAT · cada 10 min</span></div>
+      <div class="row"><button type="button" id="satLayer">Cambiar a infrarrojo + radar</button><button type="button" id="satView" aria-pressed="false">Zoom sectores</button><button type="button" id="secBtn" aria-pressed="true" hidden>Sectores ✓</button><span class="note">EUMETSAT · cada 10 min · rueda, doble clic o pellizca para ampliar</span></div>
     </div>
     <div class="box" style="display:grid;gap:10px">
       <div class="sec-h"><span class="label">Mapa de colores OTAN</span><span class="age" id="colAge"></span></div>
@@ -971,8 +973,10 @@ async function loadStations(){
   placeMarks();
 }
 function placeMarks(){
-  $("marks").innerHTML=SLOTS.map(id=>{const p=POS[id];if(!p||p.lat<BB.s||p.lat>BB.n||p.lon<BB.w||p.lon>BB.e)return "";
-    return `<span class="mk" style="left:${((p.lon-BB.w)/(BB.e-BB.w)*100).toFixed(1)}%;top:${((BB.n-p.lat)/(BB.n-BB.s)*100).toFixed(1)}%">${id}</span>`;}).join("");
+  if(!satMap)return;
+  if(satMarks)satMarks.remove();satMarks=L.layerGroup().addTo(satMap);
+  SLOTS.forEach(id=>{const p=POS[id];if(!p)return;
+    L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<span class="mk">${id}</span>`,iconSize:[0,0]}),interactive:false,keyboard:false}).addTo(satMarks);});
 }
 
 /* ---------- satélite (EUMETSAT WMS) ---------- */
@@ -982,35 +986,57 @@ let BB=VIEWS[ls.get("mp-view")==="sec"?"sec":"pen"];
 /* Sectores (KML "Mapa Sectorial": LatLonBox y rotación en grados, antihoraria) */
 const SECT={n:40.18845,s:37.49201666666667,e:-4.21225,w:-8.654866666666667,rot:2.618};
 let showSec=ls.get("mp-sec")!=="0";
-function placeOverlay(){
-  const o=$("secOv"),x=v=>(v-BB.w)/(BB.e-BB.w)*100,y=v=>(BB.n-v)/(BB.n-BB.s)*100;
-  Object.assign(o.style,{left:x(SECT.w)+"%",top:y(SECT.n)+"%",width:(x(SECT.e)-x(SECT.w))+"%",height:(y(SECT.s)-y(SECT.n))+"%",transform:`rotate(${-SECT.rot}deg)`});
-  o.hidden=!showSec||!o.dataset.ok;
-  $("secBtn").textContent=showSec?"Sectores ✓":"Sectores";$("secBtn").setAttribute("aria-pressed",showSec);
-  const z=BB===VIEWS.sec;$("satView").textContent=z?"Ver península":"Zoom sectores";$("satView").setAttribute("aria-pressed",z);
+/* Mapa ampliable (Leaflet + WMS de EUMETSAT): al acercarse se pide solo esa zona con más detalle,
+   hasta la resolución real del satélite (MTG: 1 km en color y en infrarrojo). */
+const WMS_URL="https://view.eumetsat.int/geoserver/ows";
+const SAT_DEF={vis:[{layers:"mtg_fd:rgb_truecolour",styles:""},{layers:"msg_fes:rgb_naturalenhncd",styles:""}],
+  ir:[{layers:"mtg_fd:ir105_hrfi",styles:"mtg_fd:mtg_fd_ir105_hrfi_style_02"},{layers:"msg_fes:ir108",styles:""}]};
+let satMode=ls.get("mp-sat")==="ir"?"ir":"vis",satMap=null,satWms=null,satCoastL=null,satSecL=null,satMarks=null,satAlt=0,satErr=0,satOk=0;
+const bounds=v=>[[v.s,v.w],[v.n,v.e]];
+const stamp=()=>Math.floor(Date.now()/600000);
+function initSat(){
+  if(!window.L){setTimeout(initSat,300);return;}
+  if(satMap)return;
+  satMap=L.map("satMap",{attributionControl:false,scrollWheelZoom:false,minZoom:4,maxZoom:11,zoomSnap:.5,wheelPxPerZoomLevel:90,worldCopyJump:false});
+  satMap.fitBounds(bounds(BB));
+  satMap.on("focus",()=>satMap.scrollWheelZoom.enable());satMap.on("blur",()=>{if(!$("live").classList.contains("zoom"))satMap.scrollWheelZoom.disable();});
+  satMap.on("moveend",syncViewBtn);
+  satCoastL=L.tileLayer.wms(WMS_URL,{layers:"backgrounds:ne_10m_coastline",styles:"",format:"image/png",transparent:true,version:"1.3.0",tileSize:512,zIndex:3,pane:"overlayPane"});
+  satSecL=SecLayer();
+  setSatLayer();satCoastL.addTo(satMap);if(showSec)satSecL.addTo(satMap);
+  $("secBtn").hidden=false;syncSecBtn();placeMarks();
 }
-function secReady(){$("secOv").dataset.ok="1";$("secBtn").hidden=false;placeOverlay();}
-$("secOv").addEventListener("load",secReady);
-$("secOv").addEventListener("error",()=>{$("secOv").hidden=true;});
-$("secBtn").addEventListener("click",()=>{showSec=!showSec;ls.set("mp-sec",showSec?"1":"0");placeOverlay();});
-$("satView").addEventListener("click",()=>{BB=BB===VIEWS.sec?VIEWS.pen:VIEWS.sec;ls.set("mp-view",BB===VIEWS.sec?"sec":"pen");refreshSat();placeMarks();placeOverlay();});
-const LAYERS={ir:["mtg_fd:ir105_hrfi|mtg_fd:mtg_fd_ir105_hrfi_style_02","msg_fes:ir108"],vis:["msg_fes:rgb_naturalenhncd","mtg_fd:rgb_truecolour"]};
-let satMode=ls.get("mp-sat")==="ir"?"ir":"vis";
-// Tamaño pedido según el tamaño real en pantalla (y su densidad), para que el zoom y la pantalla completa no pierdan calidad
-function satPx(){const f=$("live"),w=(f.getBoundingClientRect().width||900)*(window.devicePixelRatio||1);return Math.max(900,Math.min(2700,Math.ceil(w/300)*300));}
-const satUrl=x=>{const[l,st=""]=x.split("|"),w=satPx();return "https://view.eumetsat.int/geoserver/ows?service=WMS&version=1.3.0&request=GetMap&layers="+l+"&styles="+st+"&format=image/png&transparent=true&crs=EPSG:4326&bbox="+[BB.s,BB.w,BB.n,BB.e].join(",")+"&width="+w+"&height="+(w*2/3)+"&_="+Math.floor(Date.now()/600000);};
-function refreshSat(){
-  const im=$("satLive"),msg=$("satMsg");let i=0;
-  // En el zoom de sectores, el visible de MTG (1 km) en lugar del de MSG (3 km)
-  const list=satMode==="vis"&&BB===VIEWS.sec?["mtg_fd:rgb_truecolour","msg_fes:rgb_naturalenhncd"]:LAYERS[satMode];
-  im.onload=()=>{im.style.visibility='';msg.hidden=true;$("satAge").textContent=(satMode==="ir"?"IR + temperatura · ":"visible · ")+new Date().toISOString().slice(11,16)+"Z";$("satAge").className="age";};
-  im.onerror=()=>{i++;if(i<list.length){im.src=satUrl(list[i]);}else{im.style.visibility='hidden';msg.hidden=false;msg.innerHTML='No se ha podido cargar la imagen.<br>Ábrela en EUMETSAT View.';$("satAge").textContent="";}};
-  im.src=satUrl(list[0]);
-  const c=$("satCoast");c.onerror=()=>{c.hidden=true;};c.src=satUrl("backgrounds:ne_10m_coastline");
+function setSatLayer(){
+  const def=SAT_DEF[satMode][satAlt]||SAT_DEF[satMode][0];satErr=0;satOk=0;
+  if(satWms)satWms.remove();
+  satWms=L.tileLayer.wms(WMS_URL,{...def,format:"image/png",transparent:true,version:"1.3.0",tileSize:512,zIndex:1,_:stamp()});
+  satWms.on("tileload",()=>{satOk++;$("satMsg").hidden=true;});
+  satWms.on("tileerror",()=>{satErr++;if(!satOk&&satErr>=3){if(satAlt+1<SAT_DEF[satMode].length){satAlt++;setSatLayer();}else{$("satMsg").hidden=false;$("satMsg").innerHTML="No se ha podido cargar la imagen.<br>Ábrela en EUMETSAT View.";$("satAge").textContent="";}}});
+  satWms.on("load",()=>{$("satAge").textContent=(satMode==="ir"?"IR + temperatura · ":"visible · ")+new Date().toISOString().slice(11,16)+"Z";$("satAge").className="age";});
+  satWms.addTo(satMap);
   $("satLayer").textContent=satMode==="ir"?"Cambiar a visible":"Cambiar a infrarrojo + radar";
 }
-$("satLayer").addEventListener("click",()=>{satMode=satMode==="ir"?"vis":"ir";ls.set("mp-sat",satMode);refreshSat();});
-$("live").addEventListener("click",e=>{if(e.target.closest("button"))return;const w=satPx();$("live").classList.toggle("zoom");if(satPx()>w)requestAnimationFrame(refreshSat);});
+function refreshSat(){
+  if(!satMap)return;
+  satWms.setParams({_:stamp()});
+}
+function syncSecBtn(){$("secBtn").textContent=showSec?"Sectores ✓":"Sectores";$("secBtn").setAttribute("aria-pressed",showSec);}
+function syncViewBtn(){
+  if(!satMap)return;const c=satMap.getCenter(),z=satMap.getZoom(),sec=satMap.getBoundsZoom(bounds(VIEWS.sec));
+  const near=z>=sec-.5&&c.lat>VIEWS.sec.s&&c.lat<VIEWS.sec.n&&c.lng>VIEWS.sec.w&&c.lng<VIEWS.sec.e;
+  BB=near?VIEWS.sec:VIEWS.pen;
+  $("satView").textContent=near?"Ver península":"Zoom sectores";$("satView").setAttribute("aria-pressed",near);
+}
+$("secBtn").addEventListener("click",()=>{showSec=!showSec;ls.set("mp-sec",showSec?"1":"0");if(satMap){if(showSec)satSecL.addTo(satMap);else satSecL.remove();}syncSecBtn();});
+$("satView").addEventListener("click",()=>{const to=$("satView").getAttribute("aria-pressed")==="true"?VIEWS.pen:VIEWS.sec;ls.set("mp-view",to===VIEWS.sec?"sec":"pen");if(satMap)satMap.flyToBounds(bounds(to),{duration:.6});});
+$("satLayer").addEventListener("click",()=>{satMode=satMode==="ir"?"vis":"ir";ls.set("mp-sat",satMode);satAlt=0;if(satMap)setSatLayer();});
+function satFull(on){
+  const f=$("live");f.classList.toggle("zoom",on);$("satFs").textContent=on?"✕":"⤢";$("satFs").setAttribute("aria-label",on?"Salir de pantalla completa":"Pantalla completa");
+  document.body.style.overflow=on?"hidden":"";
+  if(satMap){const c=satMap.getCenter(),z=satMap.getZoom();setTimeout(()=>{satMap.invalidateSize();satMap.setView(c,on?z+.5:Math.max(z-.5,4),{animate:false});},50);on?satMap.scrollWheelZoom.enable():satMap.scrollWheelZoom.disable();}
+}
+$("satFs").addEventListener("click",()=>satFull(!$("live").classList.contains("zoom")));
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("live").classList.contains("zoom"))satFull(false);});
 
 /* ---------- instrucciones ---------- */
 $("helpLegend").innerHTML=STATES.map(([n,v,c])=>`<div><span class="chip c-${n}">${n}</span><span>${n==="RED"?"&lt;800 m · &lt;200 ft":"≥"+v+" m · ≥"+c+" ft"}</span></div>`).join("");
@@ -1102,10 +1128,10 @@ function closeHelp(){$("help").hidden=true;document.body.style.overflow="";if(he
 $("helpBtn").addEventListener("click",openHelp);
 $("helpClose").addEventListener("click",closeHelp);
 $("help").addEventListener("click",e=>{if(e.target===$("help"))closeHelp();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("help").hidden)closeHelp();if(!$("gram").hidden)closeGramet();document.querySelectorAll(".mapframe.zoom").forEach(m=>m.classList.remove("zoom"));}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("help").hidden)closeHelp();if(!$("gram").hidden)closeGramet();document.querySelectorAll(".mapframe.zoom:not(#live)").forEach(m=>m.classList.remove("zoom"));}});
 
 /* ---------- versión siempre al día y datos frescos al entrar ---------- */
-const BUILD="202612011140";
+const BUILD="202612011215";
 async function checkVersion(){
   try{
     const t=await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
@@ -1308,7 +1334,6 @@ $("ntm").addEventListener("click",e=>{if(e.target===$("ntm"))closeNotam();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("ntm").hidden)closeNotam();});
 
 /* ---------- mapa sectorial (superpuesto en el satélite) ---------- */
-$("secOv").src="data/sectores.png?_="+BUILD;
 
 /* ---------- tema: sistema → claro → oscuro ---------- */
 const THEMES=["system","light","dark"],TLABEL={system:"sistema",light:"claro",dark:"oscuro"};
@@ -1323,7 +1348,7 @@ $("themeBtn").addEventListener("click",()=>{themeMode=THEMES[(THEMES.indexOf(the
 /* ---------- arranque ---------- */
 function tick(){const n=new Date();$("utc").textContent=n.toISOString().slice(11,19)+" Z";$("loc").textContent="Local "+n.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+" · "+n.toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});}
 tick();setInterval(tick,1000);
-checkVersion();initWin();load();refreshSat();loadSig();loadCol();loadStations();loadDelta();loadDareas();initOpsMaps();
+checkVersion();initWin();load();initSat();loadSig();loadCol();loadStations();loadDelta();loadDareas();initOpsMaps();
 setInterval(load,300000);setInterval(refreshSat,600000);setInterval(loadSig,300000);setInterval(loadCol,300000);setInterval(render,60000);setInterval(loadDelta,600000);setInterval(loadDareas,300000);
 </script>
 
