@@ -1,10 +1,10 @@
 {
  "zona": "86",
- "received": 1796634715,
+ "received": 1796637964,
  "points": {
   "A": {
    "file": "delta86_A.jpg",
-   "received": 1796634719,
+   "received": 1796637966,
    "date": "2026-12-07",
    "from": 10,
    "to": 19,
@@ -12,7 +12,7 @@
   },
   "C": {
    "file": "delta86_C.jpg",
-   "received": 1796634724,
+   "received": 1796637972,
    "date": "2026-12-07",
    "from": 10,
    "to": 19,
@@ -20,34 +20,34 @@
   },
   "F": {
    "file": "delta86_F.jpg",
-   "received": 1796634731,
+   "received": 1796637979,
    "date": "2026-12-07",
-   "from": 10,
-   "to": 19,
+   "from": 11,
+   "to": 20,
    "ocr": true
   },
   "H": {
    "file": "delta86_H.jpg",
-   "received": 1796634735,
+   "received": 1796637983,
    "date": "2026-12-07",
-   "from": 10,
-   "to": 19,
+   "from": 11,
+   "to": 20,
    "ocr": true
   },
   "J": {
    "file": "delta86_J.jpg",
-   "received": 1796634738,
+   "received": 1796637988,
    "date": "2026-12-07",
-   "from": 10,
-   "to": 19,
+   "from": 11,
+   "to": 20,
    "ocr": true
   },
   "K": {
    "file": "delta86_K.jpg",
-   "received": 1796634738,
+   "received": 1796637991,
    "date": "2026-12-07",
-   "from": 10,
-   "to": 19,
+   "from": 11,
+   "to": 20,
    "ocr": true
   }
  }
