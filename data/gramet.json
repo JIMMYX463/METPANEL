@@ -1,18 +1,18 @@
 {
  "LEBZ": {
   "file": "gramet_LEBZ.jpg",
-  "received": 1797263763,
+  "received": 1797264159,
   "date": "2026-12-14",
-  "from": 16,
-  "to": 1,
+  "from": 17,
+  "to": 2,
   "ocr": true
  },
  "LEMO": {
   "file": "gramet_LEMO.jpg",
-  "received": 1797263769,
+  "received": 1797264165,
   "date": "2026-12-14",
-  "from": 16,
-  "to": 1,
+  "from": 17,
+  "to": 2,
   "ocr": true
  }
 }
